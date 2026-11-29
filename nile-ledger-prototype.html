@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nile Ledger – Accounting Prototype</title>
+<style>
+:root{--g:#1f7a4d;--gd:#14573a;--gl:#e8f5ee;--gm:#cfe7d9;--t:#1b2a22;--mu:#5d6e64;--r:#c0392b;--rl:#fdecea;--w:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);background:#f6faf7;line-height:1.5}
+header{background:var(--w);border-bottom:2px solid var(--gm);position:sticky;top:0;z-index:5}
+.bar{max-width:980px;margin:auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.logo{font-weight:800;color:var(--g);font-size:1.15rem}
+.logo span{color:var(--t);font-weight:500}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{padding:8px 12px;border-radius:8px;color:var(--gd);text-decoration:none;font-weight:600;font-size:.92rem;cursor:pointer}
+nav a:hover{background:var(--gl)}
+nav a.active{background:var(--g);color:var(--w)}
+main{max-width:980px;margin:auto;padding:16px}
+.page{display:none}.page.show{display:block}
+h1{color:var(--gd);font-size:1.5rem;margin:.3em 0}
+h2{color:var(--gd);font-size:1.15rem;margin:0 0 10px}
+.sub{color:var(--mu);margin-top:0}
+.card{background:var(--w);border:1px solid var(--gm);border-radius:14px;padding:16px;margin-bottom:16px}
+.grid{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:640px){.grid.two{grid-template-columns:1fr 1fr}.grid.three{grid-template-columns:repeat(3,1fr)}}
+label{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #b9d3c3;border-radius:8px;font:inherit;background:var(--w)}
+input:focus,select:focus,textarea:focus,button:focus-visible,nav a:focus-visible{outline:2px solid var(--g);border-color:var(--g)}
+button,.btn{background:var(--g);color:var(--w);border:0;padding:12px 18px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:var(--gd)}
+button.alt{background:var(--gl);color:var(--gd)}
+button.alt:hover{background:var(--gm)}
+button.sm{padding:8px 12px;font-size:.88rem}
+button.x{background:var(--rl);color:var(--r);padding:8px 12px}
+button.x:hover{background:#f8d3cf}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(3,1fr);margin-bottom:12px}
+.stat{background:var(--gl);border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:1.05rem;color:var(--gd)}
+.stat small{color:var(--mu)}
+.stat.neg b{color:var(--r)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.92rem;min-width:520px}
+th{background:var(--gl);color:var(--gd);text-align:left;padding:9px}
+td{padding:9px;border-bottom:1px solid #e3efe7}
+tr.over td{background:var(--rl);color:var(--r);font-weight:600}
+.pb{background:#e3efe7;border-radius:99px;height:10px;min-width:90px;overflow:hidden}
+.pb i{display:block;height:100%;background:var(--g)}
+tr.over .pb i{background:var(--r)}
+.note{font-size:.8rem;color:var(--mu)}
+.auth{max-width:440px;margin:20px auto}
+.msg{display:none;background:var(--gl);border:1px solid var(--g);color:var(--gd);padding:10px;border-radius:8px;margin-top:12px;font-weight:600}
+footer{text-align:center;color:var(--mu);font-size:.8rem;padding:20px}
+.ci{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.ci b{display:block;color:var(--gd)}
+
+/* Income statement page */
+.sec{border:1px solid var(--gm);border-radius:10px;padding:12px;margin-top:14px}
+.sec h3{margin:0 0 8px;font-size:1rem;color:var(--gd);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sec h3 small{color:var(--mu);font-weight:500;font-size:.8rem}
+.row{display:grid;grid-template-columns:1fr 130px 44px;gap:8px;margin-bottom:8px;align-items:center}
+@media(max-width:520px){.row{grid-template-columns:1fr 100px 40px}}
+.row .x{padding:8px 0;text-align:center}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#is td.n,#is th.n{text-align:right;white-space:nowrap}
+#is tr.head td{background:var(--gl);color:var(--gd);font-weight:700}
+#is tr.line td:first-child{padding-left:26px}
+#is tr.sub td{font-weight:700;border-top:1px solid var(--gm)}
+#is tr.net td{background:var(--g);color:var(--w);font-weight:800;font-size:1rem;border:0}
+#is tr.net.loss td{background:var(--r)}
+#is tr.pct td{color:var(--mu);font-size:.82rem;font-style:italic}
+
+@media print{
+ header,footer,#is_inputs,.btns,.msg{display:none!important}
+ body{background:#fff}
+ .card{border:0;padding:0}
+}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo">Nile Ledger <span>Accounting · Cairo</span></div>
+  <nav>
+    <a data-p="signin" class="active">Sign In</a>
+    <a data-p="signup">Sign Up</a>
+    <a data-p="analyzer">Analyzer</a>
+    <a data-p="statement">Income Statement</a>
+    <a data-p="contact">Contact Us</a>
+  </nav>
+</div></header>
+
+<main>
+
+<!-- 1. SIGN IN (landing page) -->
+<section id="signin" class="page show">
+  <div class="card auth">
+    <h1>Sign in</h1>
+    <p class="sub">Access your budgets, expenses and income statements.</p>
+    <form onsubmit="return false">
+      <label for="si_email">users.email</label>
+      <input type="email" id="si_email" value="mona.hassan@example.com">
+      <p class="note">Prototype only: the ERD has no password column, so sign-in uses email alone.</p>
+      <button style="width:100%" id="sib">Sign in</button>
+      <div class="msg" id="m3"></div>
+    </form>
+    <p class="note" style="text-align:center;margin-top:14px">New here? <a href="#" data-p="signup" style="color:var(--g)">Create an account</a></p>
+  </div>
+</section>
+
+<!-- 2. SIGN UP -->
+<section id="signup" class="page">
+  <div class="card auth">
+    <h1>Create account</h1>
+    <p class="sub">Join as a client or as a firm employee.</p>
+    <form onsubmit="return false">
+      <div class="grid">
+        <div><label>users.full_name</label><input id="su_name" value="Karim Adel"></div>
+        <div><label>users.email</label><input type="email" value="karim.adel@example.com"></div>
+        <div><label>users.currency_code</label><select><option>EGP</option><option>USD</option><option>EUR</option><option>SAR</option></select></div>
+        <div><label>users.role</label><select id="su_role"><option value="customer">customer</option><option value="employee">employee</option></select></div>
+      </div>
+      <div id="f_cust" class="grid" style="margin-top:12px">
+        <div><label>customers.company_name</label><input value="Adel Trading"></div>
+        <div><label>customers.phone</label><input type="tel" value="+20 100 555 0142"></div>
+        <div><label>customers.assigned_employee_id</label><select><option>Sara Mahmoud – Senior Accountant</option><option>Omar Fathy – Tax Advisor</option></select></div>
+      </div>
+      <div id="f_emp" class="grid" style="margin-top:12px;display:none">
+        <div><label>employees.job_title</label><input value="Junior Accountant"></div>
+        <div><label>employees.department</label><select><option>Tax</option><option>Audit</option><option>Advisory</option></select></div>
+      </div>
+      <button style="width:100%;margin-top:16px" id="sub">Create account</button>
+      <div class="msg" id="m4"></div>
+    </form>
+    <p class="note" style="text-align:center;margin-top:14px">Already registered? <a href="#" data-p="signin" style="color:var(--g)">Sign in</a></p>
+  </div>
+</section>
+
+<!-- 3. ANALYZER -->
+<section id="analyzer" class="page">
+  <h1>Budget Analyzer</h1>
+  <p class="sub">Welcome back, Mona Hassan · Currency: EGP</p>
+
+  <div class="card">
+    <h2>1 · Build your budget</h2>
+    <form id="bform" onsubmit="return false">
+      <div class="grid two">
+        <div><label>budgets.name</label><input id="b_name" value="November 2026 Household Budget"></div>
+        <div><label>budgets.status</label><select id="b_status"><option>active</option><option>draft</option><option>closed</option></select></div>
+        <div><label>budgets.period_start</label><input type="date" id="b_ps" value="2026-11-01"></div>
+        <div><label>budgets.period_end</label><input type="date" id="b_pe" value="2026-11-30"></div>
+      </div>
+      <h2 style="margin-top:18px">Income</h2>
+      <div class="grid two">
+        <div><label>incomes.income_type</label><select id="i_type"><option>salary</option><option>freelance</option><option>rental</option><option>other</option></select></div>
+        <div><label>incomes.source_name</label><input id="i_src" value="Delta Pharma Co."></div>
+        <div><label>incomes.amount (EGP)</label><input type="number" id="i_amt" value="18000" min="0"></div>
+        <div><label>incomes.frequency</label><select id="i_freq"><option>monthly</option><option>weekly</option><option>one-time</option></select></div>
+        <div><label>incomes.start_date</label><input type="date" id="i_sd" value="2024-03-01"></div>
+        <div><label>incomes.end_date</label><input type="date" id="i_ed"></div>
+      </div>
+      <h2 style="margin-top:18px">Categories · budget_items.planned_amount</h2>
+      <p class="note">Pre-filled with a 50/30/20 split of your income. Edit any amount.</p>
+      <div class="grid three" id="plans"></div>
+      <div class="btns">
+        <button id="save">Save budget</button>
+        <button class="alt" id="reset">Reset to 50/30/20</button>
+      </div>
+      <div class="msg" id="m1"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>2 · Log an expense</h2>
+    <form id="eform" onsubmit="return false">
+      <div class="grid two">
+        <div><label>expenses.category_id</label><select id="e_cat"></select></div>
+        <div><label>expenses.amount (EGP)</label><input type="number" id="e_amt" placeholder="e.g. 250" min="0"></div>
+        <div><label>expenses.expense_date</label><input type="date" id="e_date" value="2026-11-11"></div>
+        <div><label>expenses.payment_method</label><select id="e_pm"><option>cash</option><option>debit card</option><option>credit card</option><option>Fawry</option><option>InstaPay</option></select></div>
+      </div>
+      <div style="margin-top:12px"><label>expenses.description</label><input id="e_desc" placeholder="e.g. Weekly groceries"></div>
+      <div style="margin-top:14px"><button id="addx">Add expense</button></div>
+      <div class="msg" id="m2"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>3 · Budget vs. actual</h2>
+    <div class="stats">
+      <div class="stat"><small>Budgeted</small><b id="s1"></b></div>
+      <div class="stat"><small>Spent</small><b id="s2"></b></div>
+      <div class="stat"><small>Remaining</small><b id="s3"></b></div>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Category</th><th>Budgeted</th><th>Spent</th><th>Remaining</th><th>Progress</th></tr></thead>
+      <tbody id="dash"></tbody>
+    </table></div>
+    <p class="note">Rows in red are over budget.</p>
+  </div>
+
+  <div class="card">
+    <h2>Recent expenses</h2>
+    <div class="tw"><table>
+      <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Method</th><th>Amount</th></tr></thead>
+      <tbody id="xl"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- 4. INCOME STATEMENT (new) -->
+<section id="statement" class="page">
+  <h1>Income Statement</h1>
+  <p class="sub">Enter sales revenue, income and expenses. The statement updates as you type · Currency: EGP</p>
+
+  <div class="card" id="is_inputs">
+    <h2>1 · Enter your figures</h2>
+    <form onsubmit="return false">
+      <div class="grid two">
+        <div><label for="is_title">income_statements.title</label><input id="is_title" value="Delta Trading – Q4 2026"></div>
+        <div><label for="is_tax">income_statements.tax_rate (%)</label><input type="number" id="is_tax" value="22.5" min="0" max="100" step="0.1"></div>
+        <div><label for="is_ps">income_statements.period_start</label><input type="date" id="is_ps" value="2026-10-01"></div>
+        <div><label for="is_pe">income_statements.period_end</label><input type="date" id="is_pe" value="2026-12-31"></div>
+      </div>
+      <p class="note" style="margin-top:8px">The tax rate is a placeholder. Confirm the correct rate with your advisor.</p>
+
+      <div id="sections"></div>
+
+      <div class="btns">
+        <button id="is_save">Save statement</button>
+        <button class="alt" id="is_import">Import expenses from Analyzer</button>
+        <button class="alt" id="is_reset">Reset sample data</button>
+      </div>
+      <div class="msg" id="m6"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>2 · Your income statement</h2>
+    <p class="note" id="is_head" style="margin-top:0"></p>
+    <div class="stats">
+      <div class="stat"><small>Total revenue</small><b id="k1"></b></div>
+      <div class="stat"><small>Total expenses</small><b id="k2"></b></div>
+      <div class="stat" id="k3box"><small>Net income</small><b id="k3"></b></div>
+    </div>
+    <div class="tw"><table id="is">
+      <thead><tr><th>Line item</th><th class="n">Amount (EGP)</th></tr></thead>
+      <tbody id="isb"></tbody>
+    </table></div>
+    <div class="btns">
+      <button class="alt" id="is_print">Print / save as PDF</button>
+      <button class="alt" id="is_csv">Download CSV</button>
+    </div>
+  </div>
+</section>
+
+<!-- 5. CONTACT -->
+<section id="contact" class="page">
+  <h1>Contact us</h1>
+  <p class="sub">Our advisors are happy to help you plan your finances.</p>
+  <div class="grid two">
+    <div class="card">
+      <h2>Our office</h2>
+      <div class="ci"><span>📍</span><div><b>Address</b>123 Placeholder St., Floor 4, Cairo 00000</div></div>
+      <div class="ci"><span>📞</span><div><b>Phone</b>+20 000 123 4567</div></div>
+      <div class="ci"><span>✉️</span><div><b>Email</b>hello@example-firm.test</div></div>
+      <div class="ci"><span>🕘</span><div><b>Hours</b>Sun–Thu, 9:00–17:00</div></div>
+      <p class="note">Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor 555-0100.</p>
+    </div>
+    <div class="card">
+      <h2>Send a message</h2>
+      <form onsubmit="return false">
+        <div class="grid">
+          <div><label>Name</label><input value="Mona Hassan"></div>
+          <div><label>Email</label><input type="email" value="mona.hassan@example.com"></div>
+          <div><label>Message</label><textarea rows="4">Lorem ipsum dolor sit amet, I would like to book a consultation.</textarea></div>
+        </div>
+        <button style="margin-top:14px" id="cb">Send message</button>
+        <div class="msg" id="m5"></div>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+<footer>Clickable prototype · no database · no real login</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('en-US')+' EGP';
+const fmtS=n=>n<0?'('+Math.round(-n).toLocaleString('en-US')+')':Math.round(n).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Analyzer ---------- */
+const cats=[['Housing',25],['Food',15],['Transport',10],['Shopping',15],['Entertainment',15],['Savings',20]];
+let plan={};
+let xs=[
+ ['2026-11-01','Housing','Rent – November','InstaPay',4500],
+ ['2026-11-03','Food','Weekly groceries','debit card',950],
+ ['2026-11-04','Transport','Metro card top-up','cash',200],
+ ['2026-11-06','Shopping','Winter jacket','credit card',1850],
+ ['2026-11-08','Entertainment','Cinema and dinner','cash',1100],
+ ['2026-11-09','Food','Groceries and bakery','Fawry',700],
+ ['2026-11-10','Savings','Transfer to savings','InstaPay',3600]
+];
+function resetPlan(){const inc=+$('i_amt').value||0;cats.forEach(c=>plan[c[0]]=Math.round(inc*c[1]/100));drawPlan();drawDash()}
+function drawPlan(){
+ $('plans').innerHTML=cats.map(c=>`<div><label>${c[0]} (${c[1]}%)</label><input type="number" min="0" data-c="${c[0]}" value="${plan[c[0]]}"></div>`).join('');
+ document.querySelectorAll('#plans input').forEach(i=>i.oninput=()=>{plan[i.dataset.c]=+i.value||0;drawDash()});
+}
+function drawDash(){
+ let B=0,S=0;
+ $('dash').innerHTML=cats.map(([n])=>{
+  const b=plan[n],s=xs.filter(x=>x[1]==n).reduce((a,x)=>a+x[4],0);B+=b;S+=s;
+  const pct=b?Math.min(100,s/b*100):(s?100:0),over=s>b;
+  return `<tr class="${over?'over':''}"><td>${n}</td><td>${fmt(b)}</td><td>${fmt(s)}</td><td>${over?'-':''}${fmt(Math.abs(b-s))}</td><td><div class="pb"><i style="width:${pct}%"></i></div></td></tr>`}).join('');
+ $('s1').textContent=fmt(B);$('s2').textContent=fmt(S);$('s3').textContent=fmt(B-S);
+ $('xl').innerHTML=xs.slice().sort((a,b)=>b[0].localeCompare(a[0])).map(x=>`<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td><td>${esc(x[3])}</td><td>${fmt(x[4])}</td></tr>`).join('');
+}
+
+/* ---------- Income statement ---------- */
+const SEC={
+ rev:{t:'Sales revenue',h:'statement_lines.section = sales_revenue',add:'Add revenue line'},
+ cogs:{t:'Cost of sales',h:'statement_lines.section = cost_of_sales',add:'Add cost line'},
+ opex:{t:'Operating expenses',h:'statement_lines.section = operating_expense',add:'Add expense line'},
+ oi:{t:'Other income',h:'statement_lines.section = other_income',add:'Add income line'}
+};
+const sample=()=>({
+ rev:[['Product sales',250000],['Consulting fees',40000]],
+ cogs:[['Materials and stock',95000],['Direct labour',40000]],
+ opex:[['Rent',24000],['Salaries',60000],['Utilities',6500],['Marketing',8000]],
+ oi:[['Bank interest',2500]]
+});
+let L=sample();
+
+function drawSections(){
+ $('sections').innerHTML=Object.keys(SEC).map(k=>`
+  <div class="sec">
+   <h3>${SEC[k].t}<small>${SEC[k].h}</small></h3>
+   ${L[k].map((r,i)=>`<div class="row">
+     <input aria-label="Description" data-k="${k}" data-i="${i}" data-f="0" value="${esc(r[0])}" placeholder="Description">
+     <input aria-label="Amount" type="number" min="0" data-k="${k}" data-i="${i}" data-f="1" value="${r[1]}" placeholder="0">
+     <button class="x" type="button" data-del="${k}:${i}" aria-label="Remove line">✕</button></div>`).join('')}
+   <button class="alt sm" type="button" data-add="${k}">+ ${SEC[k].add}</button>
+  </div>`).join('');
+ document.querySelectorAll('#sections input').forEach(inp=>inp.oninput=()=>{
+  const r=L[inp.dataset.k][inp.dataset.i];
+  r[inp.dataset.f]=inp.dataset.f=='1'?(+inp.value||0):inp.value;
+  drawStatement();
+ });
+ document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{L[b.dataset.add].push(['',0]);drawSections();drawStatement()});
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+  const [k,i]=b.dataset.del.split(':');L[k].splice(+i,1);drawSections();drawStatement()});
+}
+const tot=k=>L[k].reduce((a,r)=>a+(+r[1]||0),0);
+function calc(){
+ const R=tot('rev'),C=tot('cogs'),O=tot('opex'),OI=tot('oi');
+ const GP=R-C,OP=GP-O,PBT=OP+OI,rate=Math.max(0,+$('is_tax').value||0);
+ const tax=PBT>0?PBT*rate/100:0,NI=PBT-tax;
+ return {R,C,O,OI,GP,OP,PBT,rate,tax,NI};
+}
+function pc(a,b){return b>0?(a/b*100).toFixed(1)+'%':'–'}
+function drawStatement(){
+ const c=calc();
+ const lines=k=>L[k].map(r=>`<tr class="line"><td>${esc(r[0]||'(no description)')}</td><td class="n">${fmtS(+r[1]||0)}</td></tr>`).join('');
+ const head=t=>`<tr class="head"><td colspan="2">${t}</td></tr>`;
+ const sub=(t,v)=>`<tr class="sub"><td>${t}</td><td class="n">${fmtS(v)}</td></tr>`;
+ $('isb').innerHTML=
+  head('Revenue')+lines('rev')+sub('Total sales revenue',c.R)+
+  head('Cost of sales')+lines('cogs')+sub('Total cost of sales',c.C)+
+  sub('Gross profit',c.GP)+
+  `<tr class="pct"><td>Gross margin</td><td class="n">${pc(c.GP,c.R)}</td></tr>`+
+  head('Operating expenses')+lines('opex')+sub('Total operating expenses',c.O)+
+  sub('Operating profit',c.OP)+
+  head('Other income')+lines('oi')+sub('Total other income',c.OI)+
+  sub('Profit before tax',c.PBT)+
+  `<tr class="line"><td>Income tax (${c.rate}%)</td><td class="n">${fmtS(-c.tax)}</td></tr>`+
+  `<tr class="net ${c.NI<0?'loss':''}"><td>${c.NI<0?'Net loss':'Net income'}</td><td class="n">${fmtS(c.NI)}</td></tr>`+
+  `<tr class="pct"><td>Net margin</td><td class="n">${pc(c.NI,c.R)}</td></tr>`;
+ $('k1').textContent=fmt(c.R+c.OI);
+ $('k2').textContent=fmt(c.C+c.O+c.tax);
+ $('k3').textContent=fmt(c.NI);
+ $('k3box').classList.toggle('neg',c.NI<0);
+ $('is_head').textContent=`${$('is_title').value||'Untitled statement'} · ${$('is_ps').value||'?'} to ${$('is_pe').value||'?'}`;
+}
+function csvCell(v){return '"'+String(v).replace(/"/g,'""')+'"'}
+function downloadCsv(){
+ const c=calc(),rows=[['Section','Description','Amount (EGP)']];
+ Object.keys(SEC).forEach(k=>L[k].forEach(r=>rows.push([SEC[k].t,r[0],+r[1]||0])));
+ rows.push(['Result','Gross profit',c.GP],['Result','Operating profit',c.OP],['Result','Profit before tax',c.PBT],
+  ['Result','Income tax ('+c.rate+'%)',-c.tax],['Result','Net income',c.NI]);
+ const blob=new Blob([rows.map(r=>r.map(csvCell).join(',')).join('\n')],{type:'text/csv'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download='income-statement.csv';document.body.appendChild(a);a.click();a.remove();
+}
+function importFromAnalyzer(){
+ const by={};
+ xs.filter(x=>x[1]!=='Savings').forEach(x=>by[x[1]]=(by[x[1]]||0)+x[4]);
+ const names=Object.keys(by);
+ if(!names.length){say('m6','No expenses to import from the Analyzer yet.');return}
+ L.opex=names.map(n=>[n+' (from Analyzer)',by[n]]);
+ drawSections();drawStatement();
+ say('m6','Imported '+names.length+' expense categories as operating expenses. Savings transfers were left out.');
+}
+
+/* ---------- Navigation & demo actions ---------- */
+function show(p){
+ document.querySelectorAll('.page').forEach(s=>s.classList.toggle('show',s.id==p));
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.dataset.p==p));
+ window.scrollTo(0,0);
+}
+document.querySelectorAll('[data-p]').forEach(a=>a.onclick=e=>{e.preventDefault();show(a.dataset.p)});
+function say(id,t){const m=$(id);m.textContent=t;m.style.display='block'}
+$('e_cat').innerHTML=cats.map(c=>`<option>${c[0]}</option>`).join('');
+$('reset').onclick=resetPlan;
+$('save').onclick=()=>say('m1','Budget saved (demo only, nothing is stored).');
+$('addx').onclick=()=>{
+ const a=+$('e_amt').value;if(!a){say('m2','Please enter an amount.');return}
+ xs.push([$('e_date').value,$('e_cat').value,$('e_desc').value||'(no description)',$('e_pm').value,a]);
+ $('e_amt').value='';$('e_desc').value='';drawDash();say('m2','Expense added. Dashboard updated.');
+};
+$('sib').onclick=()=>{say('m3','Signed in (demo). Opening your analyzer…');setTimeout(()=>show('analyzer'),900)};
+$('sub').onclick=()=>{say('m4','Account created (demo). Taking you to sign in…');setTimeout(()=>show('signin'),1000)};
+$('cb').onclick=()=>say('m5','Thank you! This is a demo, so no message was sent.');
+$('su_role').onchange=e=>{const c=e.target.value=='customer';$('f_cust').style.display=c?'grid':'none';$('f_emp').style.display=c?'none':'grid'};
+$('is_save').onclick=()=>say('m6','Income statement saved (demo only, nothing is stored).');
+$('is_reset').onclick=()=>{L=sample();drawSections();drawStatement();say('m6','Sample figures restored.')};
+$('is_import').onclick=importFromAnalyzer;
+$('is_print').onclick=()=>window.print();
+$('is_csv').onclick=downloadCsv;
+['is_title','is_tax','is_ps','is_pe'].forEach(id=>$(id).oninput=drawStatement);
+
+resetPlan();
+drawSections();
+drawStatement();
+</script>
+</body>
+</html>
