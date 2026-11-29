@@ -1,38 +1,48 @@
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL environment variable is not defined');
-}
-
 declare global {
   // eslint-disable-next-line no-var
   var _pgPool: Pool | undefined;
 }
 
-const pool =
-  global._pgPool ??
-  new Pool({
-    connectionString: process.env.DATABASE_URL,
+let productionPool: Pool | undefined;
+
+function createPool(connectionString: string): Pool {
+  return new Pool({
+    connectionString,
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
   });
+}
 
-if (process.env.NODE_ENV !== 'production') {
-  global._pgPool = pool;
+function getPool(): Pool {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error('DATABASE_URL environment variable is not defined');
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    const pool = global._pgPool ?? createPool(connectionString);
+    global._pgPool = pool;
+    return pool;
+  }
+
+  productionPool ??= createPool(connectionString);
+  return productionPool;
 }
 
 export async function query<T extends QueryResultRow = any>(
   text: string,
   params?: any[]
 ): Promise<QueryResult<T>> {
-  return pool.query<T>(text, params);
+  return getPool().query<T>(text, params);
 }
 
 export async function withTransaction<T>(
   fn: (client: PoolClient) => Promise<T>
 ): Promise<T> {
-  const client = await pool.connect();
+  const client = await getPool().connect();
   try {
     await client.query('BEGIN');
     const result = await fn(client);
@@ -45,5 +55,3 @@ export async function withTransaction<T>(
     client.release();
   }
 }
-
-export default pool;
