@@ -128,9 +128,10 @@ nav a.active .dot{box-shadow:0 0 0 2px var(--w)}
     <p class="sub">Access your budgets, expenses and income statements.</p>
     <form onsubmit="return false">
       <label for="si_email">users.email</label>
-      <input type="email" id="si_email" value="mona.hassan@example.com">
-      <p class="note">Prototype only: the ERD has no password column, so sign-in uses email alone.</p>
-      <button style="width:100%" id="sib">Sign in</button>
+      <input type="email" id="si_email" autocomplete="email" required>
+      <label for="si_password" style="margin-top:12px">Password</label>
+      <input type="password" id="si_password" autocomplete="current-password" required>
+      <button type="button" style="width:100%;margin-top:14px" id="sib">Sign in</button>
       <div class="msg" id="m3"></div>
     </form>
     <p class="note" style="text-align:center;margin-top:14px">New here? <a href="#" data-p="signup" style="color:var(--g)">Create an account</a></p>
@@ -144,21 +145,23 @@ nav a.active .dot{box-shadow:0 0 0 2px var(--w)}
     <p class="sub">Join as a client or as a firm employee.</p>
     <form onsubmit="return false">
       <div class="grid">
-        <div><label>users.full_name</label><input id="su_name" value="Karim Adel"></div>
-        <div><label>users.email</label><input type="email" value="karim.adel@example.com"></div>
-        <div><label>users.currency_code</label><select><option>EGP</option><option>USD</option><option>EUR</option><option>SAR</option></select></div>
+        <div><label for="su_name">Full name</label><input id="su_name" autocomplete="name" required></div>
+        <div><label for="su_email">Email</label><input id="su_email" type="email" autocomplete="email" required></div>
+        <div><label for="su_currency">Currency</label><select id="su_currency"><option>EGP</option><option>USD</option><option>EUR</option><option>SAR</option></select></div>
         <div><label>users.role</label><select id="su_role"><option value="customer">customer</option><option value="employee">employee</option></select></div>
+        <div><label for="su_password">Password</label><input id="su_password" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div><label for="su_confirm">Confirm password</label><input id="su_confirm" type="password" autocomplete="new-password" minlength="8" required></div>
       </div>
       <div id="f_cust" class="grid" style="margin-top:12px">
-        <div><label>customers.company_name</label><input value="Adel Trading"></div>
-        <div><label>customers.phone</label><input type="tel" value="+20 100 555 0142"></div>
-        <div><label>customers.assigned_employee_id</label><select><option>Sara Mahmoud – Senior Accountant</option><option>Omar Fathy – Tax Advisor</option></select></div>
+        <div><label for="su_company">Company name</label><input id="su_company" required></div>
+        <div><label for="su_phone">Phone</label><input id="su_phone" type="tel" autocomplete="tel"></div>
+        <div><label for="su_employee">Assigned advisor</label><select id="su_employee"><option value="">No advisor selected</option></select></div>
       </div>
       <div id="f_emp" class="grid" style="margin-top:12px;display:none">
-        <div><label>employees.job_title</label><input value="Junior Accountant"></div>
-        <div><label>employees.department</label><select><option>Tax</option><option>Audit</option><option>Advisory</option></select></div>
+        <div><label for="su_job">Job title</label><input id="su_job"></div>
+        <div><label for="su_department">Department</label><select id="su_department"><option>Tax</option><option>Audit</option><option>Advisory</option></select></div>
       </div>
-      <button style="width:100%;margin-top:16px" id="sub">Create account</button>
+      <button type="button" style="width:100%;margin-top:16px" id="sub">Create account</button>
       <div class="msg" id="m4"></div>
     </form>
     <p class="note" style="text-align:center;margin-top:14px">Already registered? <a href="#" data-p="signin" style="color:var(--g)">Sign in</a></p>
@@ -506,19 +509,95 @@ function show(p){
 }
 document.querySelectorAll('[data-p]').forEach(a=>a.onclick=e=>{e.preventDefault();show(a.dataset.p)});
 function say(id,t){const m=$(id);m.textContent=t;m.style.display='block'}
+async function apiRequest(path, body){
+ const response=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok){
+  const message=response.status>=500?'The server could not reach the database. Confirm DATABASE_URL is set in Vercel and db/schema.sql has been applied.':(data.error||'Request failed. Please try again.');
+  throw new Error(message);
+ }
+ return data;
+}
+function showApiError(id,error){
+ const message=error&&error.message==='Failed to fetch'?'Could not reach the server. Check your connection and database setup.':error.message;
+ say(id,message||'Something went wrong. Please try again.');
+}
+function setSignedInUser(user){
+ if(user?.full_name)document.querySelector('#analyzer .sub').textContent=`Welcome back, ${user.full_name} · Currency: ${user.currency_code||'EGP'}`;
+}
+async function loadAccountData(){
+ const [me,budgets,incomes,expenses,statements]=await Promise.all([
+  apiRequest('/api/auth/me'),apiRequest('/api/budgets'),apiRequest('/api/incomes'),apiRequest('/api/expenses'),apiRequest('/api/statements')
+ ]);
+ const user=me.user;setSignedInUser(user);
+ const latestBudget=budgets.budgets?.[0];
+ if(latestBudget){
+  $('b_name').value=latestBudget.name;$('b_status').value=latestBudget.status;
+  $('b_ps').value=String(latestBudget.period_start).slice(0,10);$('b_pe').value=String(latestBudget.period_end).slice(0,10);
+  latestBudget.items.forEach(item=>{plan[item.category_name]=Number(item.planned_amount)});drawPlan();
+ }
+ const latestIncome=incomes.incomes?.[0];
+ if(latestIncome){$('i_type').value=latestIncome.income_type;$('i_src').value=latestIncome.source_name;$('i_amt').value=latestIncome.amount;$('i_freq').value=latestIncome.frequency;$('i_sd').value=String(latestIncome.start_date).slice(0,10);$('i_ed').value=latestIncome.end_date?String(latestIncome.end_date).slice(0,10):'';}
+ xs=(expenses.expenses||[]).map(x=>[String(x.expense_date).slice(0,10),x.category_name,x.description||'',x.payment_method,Number(x.amount)]);
+ drawDash();
+ const latestStatement=statements.statements?.[0];
+ if(latestStatement){
+  $('is_title').value=latestStatement.title;$('is_tax').value=latestStatement.tax_rate;
+  $('is_ps').value=String(latestStatement.period_start).slice(0,10);$('is_pe').value=String(latestStatement.period_end).slice(0,10);
+  const keys={sales_revenue:'rev',cost_of_sales:'cogs',operating_expense:'opex',other_income:'oi'};
+  L={rev:[],cogs:[],opex:[],oi:[]};
+  latestStatement.lines.forEach(line=>L[keys[line.section]].push([line.description,Number(line.amount)]));
+  drawSections();drawStatement();
+ }
+}
+async function loadEmployees(){
+ try{
+  const data=await apiRequest('/api/employees');
+  $('su_employee').innerHTML='<option value="">No advisor selected</option>'+data.employees.map(e=>`<option value="${e.employee_id}">${esc(e.full_name)} – ${esc(e.job_title)}</option>`).join('');
+ }catch{}
+}
 $('e_cat').innerHTML=cats.map(c=>`<option>${c[0]}</option>`).join('');
+loadEmployees();
 $('reset').onclick=resetPlan;
-$('save').onclick=()=>say('m1','Budget saved (demo only, nothing is stored).');
-$('addx').onclick=()=>{
- const a=+$('e_amt').value;if(!a){say('m2','Please enter an amount.');return}
- xs.push([$('e_date').value,$('e_cat').value,$('e_desc').value||'(no description)',$('e_pm').value,a]);
- $('e_amt').value='';$('e_desc').value='';drawDash();say('m2','Expense added. Dashboard updated.');
+ $('save').onclick=async()=>{
+ try{
+  await apiRequest('/api/budgets',{name:$('b_name').value,status:$('b_status').value,period_start:$('b_ps').value,period_end:$('b_pe').value,items:cats.map(([name])=>({category_name:name,planned_amount:plan[name]||0}))});
+  await apiRequest('/api/incomes',{income_type:$('i_type').value,source_name:$('i_src').value,amount:+$('i_amt').value,frequency:$('i_freq').value,start_date:$('i_sd').value,end_date:$('i_ed').value||null});
+  say('m1','Budget and income saved to your account.');
+ }catch(error){showApiError('m1',error)}
 };
-$('sib').onclick=()=>{say('m3','Signed in (demo). Opening your analyzer…');setTimeout(()=>show('analyzer'),900)};
-$('sub').onclick=()=>{say('m4','Account created (demo). Taking you to sign in…');setTimeout(()=>show('signin'),1000)};
+$('addx').onclick=async()=>{
+ const amount=+$('e_amt').value;if(!amount){say('m2','Please enter an amount.');return}
+ try{
+  const data=await apiRequest('/api/expenses',{category_name:$('e_cat').value,amount,expense_date:$('e_date').value,payment_method:$('e_pm').value,description:$('e_desc').value||''});
+  const x=data.expense;xs.push([String(x.expense_date).slice(0,10),x.category_name,x.description||'',x.payment_method,Number(x.amount)]);
+  $('e_amt').value='';$('e_desc').value='';drawDash();say('m2','Expense saved to your account.');
+ }catch(error){showApiError('m2',error)}
+};
+$('sib').onclick=async()=>{
+ const button=$('sib');button.disabled=true;
+ try{const data=await apiRequest('/api/auth/login',{email:$('si_email').value,password:$('si_password').value});setSignedInUser(data.user);await loadAccountData();say('m3','Signed in successfully.');show('analyzer');}
+ catch(error){showApiError('m3',error)}finally{button.disabled=false}
+};
+$('sub').onclick=async()=>{
+ const button=$('sub');
+ if($('su_password').value!==$('su_confirm').value){say('m4','The passwords do not match.');return}
+ const role=$('su_role').value;
+ const payload={full_name:$('su_name').value,email:$('su_email').value,password:$('su_password').value,currency_code:$('su_currency').value,role};
+ if(role==='customer')Object.assign(payload,{company_name:$('su_company').value,phone:$('su_phone').value,assigned_employee_id:$('su_employee').value?Number($('su_employee').value):null});
+ else Object.assign(payload,{job_title:$('su_job').value,department:$('su_department').value});
+ button.disabled=true;
+ try{const data=await apiRequest('/api/auth/signup',payload);setSignedInUser(data.user);await loadAccountData();say('m4','Account created successfully.');show('analyzer');}
+ catch(error){showApiError('m4',error)}finally{button.disabled=false}
+};
 $('cb').onclick=()=>say('m5','Thank you! This is a demo, so no message was sent.');
 $('su_role').onchange=e=>{const c=e.target.value=='customer';$('f_cust').style.display=c?'grid':'none';$('f_emp').style.display=c?'none':'grid'};
-$('is_save').onclick=()=>say('m6','Income statement saved (demo only, nothing is stored).');
+$('is_save').onclick=async()=>{
+ const sections={rev:'sales_revenue',cogs:'cost_of_sales',opex:'operating_expense',oi:'other_income'};
+ const lines=Object.entries(sections).flatMap(([key,section])=>L[key].map(row=>({section,description:row[0]||'(no description)',amount:Number(row[1])||0})));
+ try{await apiRequest('/api/statements',{title:$('is_title').value,period_start:$('is_ps').value,period_end:$('is_pe').value,tax_rate:+$('is_tax').value,currency_code:'EGP',lines});say('m6','Income statement saved to your account.');}
+ catch(error){showApiError('m6',error)}
+};
 $('is_reset').onclick=()=>{L=sample();drawSections();drawStatement();say('m6','Sample figures restored.')};
 $('is_import').onclick=importFromAnalyzer;
 $('is_print').onclick=()=>window.print();
@@ -653,6 +732,7 @@ drawSections();
 drawStatement();
 drawFSections();
 drawForecast();
+loadAccountData().then(()=>show('analyzer')).catch(()=>{});
 </script>
 </body>
 </html>

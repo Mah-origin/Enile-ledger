@@ -9,6 +9,20 @@ CREATE TABLE IF NOT EXISTS public.users (
     role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'employee'))
 );
 
+-- Authentication credentials are kept separate from the public user profile.
+-- The application stores a bcrypt hash here; never store plaintext passwords.
+CREATE TABLE IF NOT EXISTS public.clients (
+    client_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id INT NOT NULL UNIQUE REFERENCES public.users(user_id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    password_hash TEXT NOT NULL CHECK (length(password_hash) > 0),
+    role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'employee')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS clients_email_lower_key
+    ON public.clients (lower(email));
+
 CREATE TABLE IF NOT EXISTS public.employees (
     employee_id SERIAL PRIMARY KEY,
     user_id INT NOT NULL UNIQUE REFERENCES public.users(user_id) ON DELETE CASCADE,
@@ -92,3 +106,4 @@ CREATE TABLE IF NOT EXISTS public.statement_lines (
 );
 
 COMMIT;
+

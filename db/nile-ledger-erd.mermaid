@@ -1,0 +1,99 @@
+erDiagram
+    users ||--o| clients : "has credentials"
+    users ||--o| customers : "is a"
+    users ||--o| employees : "is a"
+    employees ||--o{ customers : "assigned to"
+    users ||--o{ budgets : owns
+    users ||--o{ incomes : earns
+    users ||--o{ expenses : logs
+    budgets ||--o{ budget_items : contains
+    categories ||--o{ budget_items : classifies
+    categories ||--o{ expenses : classifies
+    users ||--o{ income_statements : creates
+    income_statements ||--|{ statement_lines : contains
+    categories |o--o{ statement_lines : "optional tag"
+
+    users {
+        int user_id PK
+        string full_name
+        string email UK
+        string currency_code
+        string role "customer | employee"
+    }
+    clients {
+        uuid client_id PK
+        int user_id FK UK
+        string email "case-insensitive unique"
+        string password_hash "bcrypt hash; never plaintext"
+        string role "customer | employee"
+        datetime created_at
+    }
+    customers {
+        int customer_id PK
+        int user_id FK
+        string company_name
+        string phone
+        int assigned_employee_id FK
+    }
+    employees {
+        int employee_id PK
+        int user_id FK
+        string job_title
+        string department
+    }
+    budgets {
+        int budget_id PK
+        int user_id FK
+        string name
+        string status "active | draft | closed"
+        date period_start
+        date period_end
+    }
+    incomes {
+        int income_id PK
+        int user_id FK
+        string income_type "salary | freelance | rental | other"
+        string source_name
+        decimal amount
+        string frequency "monthly | weekly | one-time"
+        date start_date
+        date end_date
+    }
+    categories {
+        int category_id PK
+        string name
+    }
+    budget_items {
+        int budget_item_id PK
+        int budget_id FK
+        int category_id FK
+        decimal planned_amount
+    }
+    expenses {
+        int expense_id PK
+        int user_id FK
+        int category_id FK
+        decimal amount
+        date expense_date
+        string payment_method
+        string description
+    }
+    income_statements {
+        int statement_id PK
+        int user_id FK
+        string title
+        date period_start
+        date period_end
+        decimal tax_rate "percent"
+        string currency_code
+        datetime created_at
+    }
+    statement_lines {
+        int line_id PK
+        int statement_id FK
+        string section "sales_revenue | cost_of_sales | operating_expense | other_income"
+        string description
+        decimal amount
+        int category_id FK "nullable"
+    }
+
