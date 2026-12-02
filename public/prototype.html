@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nile Ledger – Accounting Prototype</title>
+<title>Nile Ledger – Accounting Prototype 2</title>
 <style>
 :root{--g:#1f7a4d;--gd:#14573a;--gl:#e8f5ee;--gm:#cfe7d9;--t:#1b2a22;--mu:#5d6e64;--r:#c0392b;--rl:#fdecea;--w:#fff}
 *{box-sizing:border-box}
@@ -70,6 +70,35 @@ footer{text-align:center;color:var(--mu);font-size:.8rem;padding:20px}
 #is tr.net.loss td{background:var(--r)}
 #is tr.pct td{color:var(--mu);font-size:.82rem;font-style:italic}
 
+/* Revenue forecast page */
+#fc td.n,#fc th.n{text-align:right;white-space:nowrap}
+#fc{min-width:560px}
+#fc tr.head td{background:var(--gl);color:var(--gd);font-weight:700}
+#fc tr.line td:first-child{padding-left:26px}
+#fc tr.sub td{font-weight:700;border-top:1px solid var(--gm)}
+#fc tr.net td{background:var(--g);color:var(--w);font-weight:800;font-size:1rem;border:0}
+#fc tr.net td.loss{background:var(--r)}
+#fc tr.pct td{color:var(--mu);font-size:.82rem;font-style:italic}
+#fc td.neg{color:var(--r)}
+.alarm{display:none;gap:12px;align-items:flex-start;background:var(--rl);border:2px solid var(--r);color:var(--r);border-radius:12px;padding:14px;margin-bottom:14px;animation:pulse 1.6s ease-in-out infinite}
+.alarm.on{display:flex}
+.alarm .ic{font-size:1.6rem;line-height:1}
+.alarm b{display:block;font-size:1.05rem}
+.alarm span{color:var(--t);font-size:.92rem}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,.35)}50%{box-shadow:0 0 0 7px rgba(192,57,43,0)}}
+@media(prefers-reduced-motion:reduce){.alarm{animation:none}}
+.okbox{display:none;background:var(--gl);border:1px solid var(--g);color:var(--gd);border-radius:12px;padding:12px;margin-bottom:14px;font-weight:600;font-size:.92rem}
+.okbox.on{display:block}
+.bars{margin-top:14px}
+.bars .br{display:grid;grid-template-columns:150px 1fr 120px;gap:10px;align-items:center;margin-bottom:8px;font-size:.88rem}
+.bars .br .pb{height:14px}
+.bars .br b{text-align:right;color:var(--gd);white-space:nowrap}
+@media(max-width:520px){.bars .br{grid-template-columns:96px 1fr 88px;font-size:.78rem}}
+nav a .dot{display:none;width:8px;height:8px;border-radius:50%;background:var(--r);margin-left:6px;vertical-align:middle}
+nav a.warn .dot{display:inline-block}
+nav a.active .dot{box-shadow:0 0 0 2px var(--w)}
+@media print{#fc_inputs{display:none!important}}
+
 @media print{
  header,footer,#is_inputs,.btns,.msg{display:none!important}
  body{background:#fff}
@@ -85,6 +114,7 @@ footer{text-align:center;color:var(--mu);font-size:.8rem;padding:20px}
     <a data-p="signup">Sign Up</a>
     <a data-p="analyzer">Analyzer</a>
     <a data-p="statement">Income Statement</a>
+    <a data-p="forecast" id="nav_fc">Revenue Forecast<i class="dot" aria-hidden="true"></i></a>
     <a data-p="contact">Contact Us</a>
   </nav>
 </div></header>
@@ -253,7 +283,74 @@ footer{text-align:center;color:var(--mu);font-size:.8rem;padding:20px}
   </div>
 </section>
 
-<!-- 5. CONTACT -->
+<!-- 5. REVENUE FORECAST (new) -->
+<section id="forecast" class="page">
+  <h1>Revenue Forecast</h1>
+  <p class="sub">Enter your income statement and see a projection for up to 3 years ahead · Currency: EGP</p>
+
+  <div class="card" id="fc_inputs">
+    <h2>1 · Enter your income statement</h2>
+    <form onsubmit="return false">
+      <div class="grid two">
+        <div><label for="f_title">forecasts.title</label><input id="f_title" value="Delta Trading – Forecast"></div>
+        <div><label for="f_tax">forecasts.tax_rate (%)</label><input type="number" id="f_tax" value="22.5" min="0" max="100" step="0.1"></div>
+        <div><label for="f_ps">forecasts.statement_period_start</label><input type="date" id="f_ps" value="2026-10-01"></div>
+        <div><label for="f_pe">forecasts.statement_period_end</label><input type="date" id="f_pe" value="2026-12-31"></div>
+      </div>
+      <p class="note" style="margin-top:8px" id="f_months"></p>
+
+      <div id="fsections"></div>
+
+      <h2 style="margin-top:18px">Forecast assumptions</h2>
+      <div class="grid two">
+        <div><label for="f_g">forecasts.revenue_growth (% per year)</label><input type="number" id="f_g" value="8" min="-100" max="1000" step="0.1"></div>
+        <div><label for="f_og">forecasts.expense_growth (% per year)</label><input type="number" id="f_og" value="6" min="-100" max="1000" step="0.1"></div>
+      </div>
+      <p class="note" style="margin-top:8px">Cost of sales stays at the same share of revenue as in your statement. Operating expenses grow at the expense rate. Other income stays flat. Tax applies only to positive profit.</p>
+
+      <div class="btns">
+        <button id="f_run">Run forecast</button>
+        <button class="alt" id="f_copy">Copy from Income Statement page</button>
+        <button class="alt" id="f_loss">Load loss-making example</button>
+        <button class="alt" id="f_reset">Reset sample data</button>
+      </div>
+      <div class="msg" id="m7"></div>
+    </form>
+  </div>
+
+  <div class="card" id="f_results">
+    <h2>2 · Your 3-year forecast</h2>
+    <p class="note" id="f_head" style="margin-top:0"></p>
+
+    <div class="alarm" id="f_alarm" role="alert">
+      <div class="ic" aria-hidden="true">🚨</div>
+      <div><b>Loss alarm: net loss forecast in all 3 years</b><span id="f_alarm_t"></span></div>
+    </div>
+    <div class="okbox" id="f_ok"></div>
+
+    <div class="stats">
+      <div class="stat"><small>Year 3 revenue</small><b id="fk1"></b></div>
+      <div class="stat" id="fk2box"><small>3-year net income</small><b id="fk2"></b></div>
+      <div class="stat" id="fk3box"><small>Years with a loss</small><b id="fk3"></b></div>
+    </div>
+
+    <div class="tw"><table id="fc">
+      <thead id="fch"></thead>
+      <tbody id="fcb"></tbody>
+    </table></div>
+
+    <h2 style="margin-top:18px">Revenue forecast</h2>
+    <div class="bars" id="f_bars"></div>
+    <p class="note">Forecasts are estimates based on the figures and growth rates you enter. They are not a guarantee of future results.</p>
+
+    <div class="btns">
+      <button class="alt" id="f_print">Print / save as PDF</button>
+      <button class="alt" id="f_csv">Download CSV</button>
+    </div>
+  </div>
+</section>
+
+<!-- 6. CONTACT -->
 <section id="contact" class="page">
   <h1>Contact us</h1>
   <p class="sub">Our advisors are happy to help you plan your finances.</p>
@@ -428,9 +525,135 @@ $('is_print').onclick=()=>window.print();
 $('is_csv').onclick=downloadCsv;
 ['is_title','is_tax','is_ps','is_pe'].forEach(id=>$(id).oninput=drawStatement);
 
+/* ---------- Revenue forecast ---------- */
+let F=sample();
+const sampleLoss=()=>({
+ rev:[['Product sales',90000],['Consulting fees',12000]],
+ cogs:[['Materials and stock',70000],['Direct labour',28000]],
+ opex:[['Rent',24000],['Salaries',48000],['Utilities',6500],['Marketing',8000]],
+ oi:[['Bank interest',1500]]
+});
+function drawFSections(){
+ $('fsections').innerHTML=Object.keys(SEC).map(k=>`
+  <div class="sec">
+   <h3>${SEC[k].t}<small>${SEC[k].h}</small></h3>
+   ${F[k].map((r,i)=>`<div class="row">
+     <input aria-label="Description" data-fk="${k}" data-fi="${i}" data-ff="0" value="${esc(r[0])}" placeholder="Description">
+     <input aria-label="Amount" type="number" min="0" data-fk="${k}" data-fi="${i}" data-ff="1" value="${r[1]}" placeholder="0">
+     <button class="x" type="button" data-fdel="${k}:${i}" aria-label="Remove line">✕</button></div>`).join('')}
+   <button class="alt sm" type="button" data-fadd="${k}">+ ${SEC[k].add}</button>
+  </div>`).join('');
+ document.querySelectorAll('#fsections input').forEach(inp=>inp.oninput=()=>{
+  const r=F[inp.dataset.fk][inp.dataset.fi];
+  r[inp.dataset.ff]=inp.dataset.ff=='1'?(+inp.value||0):inp.value;
+  drawForecast();
+ });
+ document.querySelectorAll('[data-fadd]').forEach(b=>b.onclick=()=>{F[b.dataset.fadd].push(['',0]);drawFSections();drawForecast()});
+ document.querySelectorAll('[data-fdel]').forEach(b=>b.onclick=()=>{
+  const [k,i]=b.dataset.fdel.split(':');F[k].splice(+i,1);drawFSections();drawForecast()});
+}
+const ftot=k=>F[k].reduce((a,r)=>a+(+r[1]||0),0);
+function periodMonths(){
+ const a=Date.parse($('f_ps').value),b=Date.parse($('f_pe').value);
+ if(isNaN(a)||isNaN(b)||b<a)return null;
+ return Math.max(1,Math.round((b-a+864e5)/(864e5*30.4375)));
+}
+function yearLabel(y){
+ const e=Date.parse($('f_pe').value);
+ if(isNaN(e))return y?'Year '+y:'Base year';
+ const d=new Date(e);d.setUTCMonth(d.getUTCMonth()+12*y);
+ const m=d.toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'});
+ return y?'Year '+y+' (to '+m+')':'Base year (to '+m+')';
+}
+function fcCalc(){
+ const months=periodMonths()||12,k=12/months;
+ const R=ftot('rev')*k,C=ftot('cogs')*k,O=ftot('opex')*k,OI=ftot('oi')*k;
+ const g=(+$('f_g').value||0)/100,og=(+$('f_og').value||0)/100,rate=Math.max(0,+$('f_tax').value||0);
+ const out=[];
+ for(let y=0;y<=3;y++){
+  const rev=R*Math.pow(1+g,y);
+  const cogs=R>0?rev*(C/R):C;
+  const opex=O*Math.pow(1+og,y);
+  const gp=rev-cogs,op=gp-opex,pbt=op+OI;
+  const tax=pbt>0?pbt*rate/100:0;
+  out.push({y,rev,cogs,gp,opex,op,oi:OI,pbt,tax,ni:pbt-tax});
+ }
+ return {rows:out,months,rate,g:g*100,og:og*100};
+}
+function drawForecast(){
+ const f=fcCalc(),rows=f.rows,fy=rows.slice(1);
+ const pm=periodMonths();
+ $('f_months').textContent=pm?`Your statement covers about ${pm} month${pm>1?'s':''}. Figures are scaled to 12 months for the base year.`:'Enter valid period dates. Until then the figures are treated as a full 12-month year.';
+ $('f_head').textContent=`${$('f_title').value||'Untitled forecast'} · revenue growth ${f.g}% · expense growth ${f.og}% per year`;
+
+ const hd=`<tr><th>Line item (EGP)</th>${rows.map(r=>`<th class="n">${yearLabel(r.y)}</th>`).join('')}</tr>`;
+ $('fch').innerHTML=hd;
+ const cells=fn=>rows.map(r=>`<td class="n">${fn(r)}</td>`).join('');
+ const line=(t,key,cls,neg)=>`<tr class="${cls}"><td>${t}</td>${rows.map(r=>{const v=neg?-r[key]:r[key];return `<td class="n${v<0&&cls!=='line'?' neg':''}">${fmtS(v)}</td>`}).join('')}</tr>`;
+ $('fcb').innerHTML=
+  line('Sales revenue','rev','sub')+
+  line('Cost of sales','cogs','line',true)+
+  line('Gross profit','gp','sub')+
+  line('Operating expenses','opex','line',true)+
+  line('Operating profit','op','sub')+
+  line('Other income','oi','line')+
+  line('Profit before tax','pbt','sub')+
+  line(`Income tax (${f.rate}%)`,'tax','line',true)+
+  `<tr class="net"><td>Net income / (loss)</td>${rows.map(r=>`<td class="n ${r.ni<0?'loss':''}">${fmtS(r.ni)}</td>`).join('')}</tr>`+
+  `<tr class="pct"><td>Net margin</td>${cells(r=>pc(r.ni,r.rev))}</tr>`;
+
+ const losses=fy.filter(r=>r.ni<0).length,cum=fy.reduce((a,r)=>a+r.ni,0);
+ $('fk1').textContent=fmt(fy[2].rev);
+ $('fk2').textContent=fmt(cum);
+ $('fk3').textContent=losses+' of 3';
+ $('fk2box').classList.toggle('neg',cum<0);
+ $('fk3box').classList.toggle('neg',losses>0);
+
+ const alarm=losses===3;
+ $('f_alarm').classList.toggle('on',alarm);
+ $('nav_fc').classList.toggle('warn',alarm);
+ $('f_alarm_t').textContent=alarm?` The forecast shows a net loss every year, totalling ${fmt(-cum)} over 3 years. Review your pricing, costs or growth assumptions, and speak to an advisor.`:'';
+ const ok=$('f_ok');
+ if(!alarm&&losses>0){ok.textContent=`Caution: the forecast shows a net loss in ${losses} of the 3 years. The alarm only triggers when all 3 years are losses.`;ok.classList.add('on')}
+ else{ok.classList.remove('on')}
+
+ const mx=Math.max(1,...rows.map(r=>r.rev));
+ $('f_bars').innerHTML=rows.map(r=>`<div class="br"><span>${r.y?'Year '+r.y:'Base year'}</span><div class="pb"><i style="width:${Math.max(0,r.rev/mx*100)}%"></i></div><b>${fmt(r.rev)}</b></div>`).join('');
+}
+function fcCsv(){
+ const f=fcCalc(),rows=[['Line item',...f.rows.map(r=>yearLabel(r.y))]];
+ [['Sales revenue','rev',1],['Cost of sales','cogs',-1],['Gross profit','gp',1],['Operating expenses','opex',-1],['Operating profit','op',1],
+  ['Other income','oi',1],['Profit before tax','pbt',1],['Income tax','tax',-1],['Net income','ni',1]]
+  .forEach(([t,k,s])=>rows.push([t,...f.rows.map(r=>Math.round(r[k]*s))]));
+ const blob=new Blob([rows.map(r=>r.map(csvCell).join(',')).join('\n')],{type:'text/csv'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download='revenue-forecast.csv';document.body.appendChild(a);a.click();a.remove();
+}
+$('f_run').onclick=()=>{drawForecast();$('f_results').scrollIntoView({behavior:'smooth'});say('m7','Forecast updated (demo only, nothing is stored).')};
+$('f_copy').onclick=()=>{
+ F=JSON.parse(JSON.stringify(L));
+ $('f_title').value=$('is_title').value;$('f_tax').value=$('is_tax').value;
+ $('f_ps').value=$('is_ps').value;$('f_pe').value=$('is_pe').value;
+ drawFSections();drawForecast();say('m7','Copied the figures from your Income Statement page.');
+};
+$('f_loss').onclick=()=>{
+ F=sampleLoss();$('f_g').value=3;$('f_og').value=8;
+ drawFSections();drawForecast();say('m7','Loss-making example loaded. The alarm should now be showing.');
+};
+$('f_reset').onclick=()=>{
+ F=sample();$('f_g').value=8;$('f_og').value=6;$('f_tax').value=22.5;
+ drawFSections();drawForecast();say('m7','Sample figures restored.');
+};
+$('f_print').onclick=()=>window.print();
+$('f_csv').onclick=fcCsv;
+['f_title','f_tax','f_ps','f_pe','f_g','f_og'].forEach(id=>$(id).oninput=drawForecast);
+
 resetPlan();
 drawSections();
 drawStatement();
+drawFSections();
+drawForecast();
 </script>
 </body>
 </html>
+

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { COOKIE_NAME, verifySessionToken } from './src/lib/session';
 
-const PUBLIC_PAGES = ['/', '/signup', '/contact'];
+const PUBLIC_PAGES = ['/', '/signup', '/contact', '/prototype.html'];
 const PUBLIC_API_PREFIXES = ['/api/auth/login', '/api/auth/signup', '/api/employees'];
 
 export async function middleware(req: NextRequest) {
@@ -59,3 +59,4 @@ export async function middleware(req: NextRequest) {
 export const config = {
   matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };
+

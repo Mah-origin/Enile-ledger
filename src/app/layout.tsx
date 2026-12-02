@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Nile Ledger',
-  description: 'Personal finance ledger and budget analyzer.',
+  title: 'Nile Ledger – Accounting',
+  description: 'Nile Ledger accounting and budget analyzer.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -12,3 +12,4 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     </html>
   );
 }
+
